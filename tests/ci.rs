@@ -25,6 +25,24 @@ fn flake() -> String {
     read("flake.nix")
 }
 
+/// cachix-action's default installer imports unstable nixpkgs, which
+/// dropped x86_64-darwin at 26.11 and failed every intel macOS job before
+/// it built anything (#114, #116). The client must come from this flake's
+/// own lock, so it shares the build's nixpkgs.
+#[test]
+fn the_cache_client_comes_from_the_locked_nixpkgs() {
+    let w = workflow();
+    let uses = w.matches("uses: cachix/cachix-action@").count();
+    let pinned = w
+        .matches("installCommand: nix profile install --inputs-from . nixpkgs#cachix")
+        .count();
+    assert!(uses > 0, "ci.yml no longer uses cachix-action");
+    assert_eq!(
+        uses, pinned,
+        "every cachix-action step must install cachix from the locked nixpkgs"
+    );
+}
+
 #[test]
 fn the_flake_exports_intel_macos() {
     let f = flake();
