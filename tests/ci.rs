@@ -29,18 +29,100 @@ fn flake() -> String {
 /// dropped x86_64-darwin at 26.11 and failed every intel macOS job before
 /// it built anything (#114, #116). The client must come from this flake's
 /// own lock, so it shares the build's nixpkgs.
+///
+/// Checked PER STEP, not by counting substrings across the file: a count
+/// passes when the override is commented out, or when a matching line sits
+/// in some other step. No YAML parser on purpose -- one test does not earn
+/// a direct dependency -- so the step boundary is the `- ` list item.
 #[test]
 fn the_cache_client_comes_from_the_locked_nixpkgs() {
+    const OVERRIDE: &str =
+        "installCommand: nix profile install --inputs-from . nixpkgs#cachix";
     let w = workflow();
-    let uses = w.matches("uses: cachix/cachix-action@").count();
-    let pinned = w
-        .matches("installCommand: nix profile install --inputs-from . nixpkgs#cachix")
-        .count();
-    assert!(uses > 0, "ci.yml no longer uses cachix-action");
+    let cachix: Vec<Vec<&str>> = steps(&w)
+        .into_iter()
+        .filter(|s| s.iter().any(|l| l.contains("uses: cachix/cachix-action@")))
+        .collect();
+    assert!(!cachix.is_empty(), "ci.yml no longer uses cachix-action");
+    for step in &cachix {
+        assert!(
+            step.contains(&OVERRIDE),
+            "a cachix-action step installs cachix without the locked-nixpkgs override:\n{}",
+            step.join("\n")
+        );
+    }
+}
+
+/// Every step of every job as its ACTIVE lines, trimmed: comments and
+/// blanks dropped, so a commented-out key is absent rather than present.
+/// A step starts at a `- ` item at the indent of the FIRST item under
+/// `steps:` -- so a deeper `- ` (a list under `with:`, a line of a `run: |`
+/// block) stays inside its step -- and the list ends when a non-item line
+/// falls back to the `steps:` key's own indent.
+fn steps(workflow: &str) -> Vec<Vec<&str>> {
+    let mut out: Vec<Vec<&str>> = Vec::new();
+    // (indent of `steps:`, indent of its items once the first is seen)
+    let mut owner: Option<(usize, Option<usize>)> = None;
+    for (indent, body) in active_lines(workflow) {
+        if body == "steps:" {
+            owner = Some((indent, None));
+        } else if let Some((key, item)) = owner {
+            owner = place(&mut out, (key, item), indent, body);
+        }
+    }
+    out
+}
+
+/// Non-blank, non-comment lines as (indent, text without the indent).
+fn active_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    text.lines().filter_map(|line| {
+        let body = line.trim_start();
+        let active = !body.is_empty() && !body.starts_with('#');
+        active.then(|| (line.len().saturating_sub(body.len()), body))
+    })
+}
+
+/// One line under a `steps:` key: open a step, extend the current one, or
+/// close the list. Returns the owner state for the next line.
+fn place<'a>(
+    out: &mut Vec<Vec<&'a str>>,
+    (key, item): (usize, Option<usize>),
+    indent: usize,
+    body: &'a str,
+) -> Option<(usize, Option<usize>)> {
+    let is_item = body.starts_with("- ") && item.is_none_or(|i| i == indent);
+    if is_item {
+        out.push(vec![body.trim_start_matches("- ").trim()]);
+        return Some((key, Some(indent)));
+    }
+    if indent <= key {
+        return None;
+    }
+    if let Some(step) = out.last_mut() {
+        step.push(body.trim());
+    }
+    Some((key, item))
+}
+
+/// The step parser must not count what a substring count would: a
+/// commented-out override, or one in a neighbouring step.
+#[test]
+fn a_step_sees_only_its_own_active_lines() {
+    let yml = "jobs:\n  a:\n    steps:\n      - uses: cachix/cachix-action@x\n        with:\n          # installCommand: nope\n          name: c\n          - nested\n      - run: echo\n        # installCommand: elsewhere\n  b:\n    runs-on: x\n";
+    let s = steps(yml);
+    assert_eq!(s.len(), 2, "{s:?}");
     assert_eq!(
-        uses, pinned,
-        "every cachix-action step must install cachix from the locked nixpkgs"
+        s.first().map(Vec::as_slice),
+        Some(
+            &[
+                "uses: cachix/cachix-action@x",
+                "with:",
+                "name: c",
+                "- nested"
+            ][..]
+        )
     );
+    assert_eq!(s.get(1).map(Vec::as_slice), Some(&["run: echo"][..]));
 }
 
 #[test]
