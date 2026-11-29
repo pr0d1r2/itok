@@ -329,10 +329,21 @@ jobs:
       # with the contribution. No token = still built, still gated, just
       # not shared. The cache stays a SPEEDUP and is never a gate: nothing
       # in this file may depend on a push having happened.
+      #
+      # INSTALLED FROM OUR LOCK, not the action's default. The default is
+      # `nix-env -iA cachix -f https://cachix.org/api/v1/install`, which
+      # imports UNSTABLE nixpkgs -- and nixpkgs 26.11 throws on
+      # x86_64-darwin, so every macos-15-intel job died installing the
+      # cache client before building anything (#114, #116). `--inputs-from
+      # .` resolves `nixpkgs` through this flake's lock, the same
+      # nixos-26.05 the build itself uses, which still supports
+      # x86_64-darwin. One nixpkgs for the job instead of two, and the
+      # client moves only when the lock does.
       - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
         with:
           name: pr0d1r2
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          installCommand: nix profile install --inputs-from . nixpkgs#cachix
 
       # The matrix value reaches the shell through `env:` rather than being
       # pasted into the script by the expression engine. Both are workflow-
