@@ -65,15 +65,24 @@ fn steps_using<'a>(workflow: &'a str, action: &str) -> Vec<Step<'a>> {
         .collect()
 }
 
-/// The texts of the lines nested under the step's `key` line: those after
-/// it, indented deeper, up to the first that is not. Empty when the step
-/// has no such key.
+/// The DIRECT children of the step's `key` line: of the lines after it
+/// indented deeper (up to the first that is not), only those at the first
+/// child's column. Deeper lines are a child's own content -- a block
+/// scalar's text, a nested map -- so an `installCommand: |` whose body
+/// reads like the override is not mistaken for the key. Empty when the
+/// step has no such key.
 fn under<'a>(step: &[(usize, &'a str)], key: &str) -> Vec<&'a str> {
     let mut lines = step.iter().skip_while(|(_, l)| *l != key);
     let Some((at, _)) = lines.next() else {
         return Vec::new();
     };
-    lines.take_while(|(i, _)| i > at).map(|(_, l)| *l).collect()
+    let nested: Vec<_> = lines.take_while(|(i, _)| i > at).collect();
+    let col = nested.first().map(|(i, _)| *i);
+    nested
+        .into_iter()
+        .filter(|(i, _)| Some(*i) == col)
+        .map(|(_, l)| *l)
+        .collect()
 }
 
 /// Every step of every job: comments and blanks dropped, so a
@@ -116,7 +125,13 @@ fn place<'a>(
 ) -> Option<(usize, Option<usize>)> {
     let is_item = body.starts_with("- ") && item.is_none_or(|i| i == indent);
     if is_item {
-        out.push(vec![(indent, body.trim_start_matches("- ").trim())]);
+        // YAML counts the `- ` as indentation of the item's first key, so
+        // that key sits two columns right of the dash, level with its
+        // siblings -- recorded at the dash, a `- with:` would swallow them.
+        out.push(vec![(
+            indent.saturating_add(2),
+            body.trim_start_matches("- ").trim(),
+        )]);
         return Some((key, Some(indent)));
     }
     if indent <= key {
@@ -144,6 +159,19 @@ fn a_step_sees_only_its_own_active_lines() {
     assert_eq!(under(first, "with:"), ["name: c", "- nested"]);
     assert_eq!(under(first, "env:"), ["installCommand: wrong-key"]);
     assert!(under(first, "absent:").is_empty());
+}
+
+/// A key on the item line (`- with:`) is level with its siblings, so it
+/// does not own them; and a block scalar's body is the value's text, not
+/// keys under `with:`.
+#[test]
+fn under_sees_direct_keys_only() {
+    let yml = "    steps:\n      - with:\n          name: c\n        env:\n          installCommand: sibling\n      - uses: x\n        with:\n          installCommand: |\n            installCommand: inner\n";
+    let s = steps(yml);
+    let first = s.first().map(Vec::as_slice).unwrap_or_default();
+    assert_eq!(under(first, "with:"), ["name: c"]);
+    let second = s.get(1).map(Vec::as_slice).unwrap_or_default();
+    assert_eq!(under(second, "with:"), ["installCommand: |"]);
 }
 
 #[test]
