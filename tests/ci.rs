@@ -32,35 +32,59 @@ fn flake() -> String {
 ///
 /// Checked PER STEP, not by counting substrings across the file: a count
 /// passes when the override is commented out, or when a matching line sits
-/// in some other step. No YAML parser on purpose -- one test does not earn
-/// a direct dependency -- so the step boundary is the `- ` list item.
+/// in some other step. And checked UNDER `with:`, the only place an action
+/// reads its inputs: the same line under `env:` passes a step-wide search
+/// and reaches nothing. No YAML parser on purpose -- one test does not
+/// earn a direct dependency -- so structure is read from indentation: a
+/// step is bounded by its `- ` item, a key's children are the lines
+/// indented deeper than it.
 #[test]
 fn the_cache_client_comes_from_the_locked_nixpkgs() {
     const OVERRIDE: &str =
         "installCommand: nix profile install --inputs-from . nixpkgs#cachix";
     let w = workflow();
-    let cachix: Vec<Vec<&str>> = steps(&w)
-        .into_iter()
-        .filter(|s| s.iter().any(|l| l.contains("uses: cachix/cachix-action@")))
-        .collect();
+    let cachix = steps_using(&w, "cachix/cachix-action@");
     assert!(!cachix.is_empty(), "ci.yml no longer uses cachix-action");
     for step in &cachix {
         assert!(
-            step.contains(&OVERRIDE),
-            "a cachix-action step installs cachix without the locked-nixpkgs override:\n{}",
-            step.join("\n")
+            under(step, "with:").contains(&OVERRIDE),
+            "a cachix-action step does not pass the locked-nixpkgs override as an input:\n{step:#?}"
         );
     }
 }
 
-/// Every step of every job as its ACTIVE lines, trimmed: comments and
-/// blanks dropped, so a commented-out key is absent rather than present.
-/// A step starts at a `- ` item at the indent of the FIRST item under
-/// `steps:` -- so a deeper `- ` (a list under `with:`, a line of a `run: |`
-/// block) stays inside its step -- and the list ends when a non-item line
-/// falls back to the `steps:` key's own indent.
-fn steps(workflow: &str) -> Vec<Vec<&str>> {
-    let mut out: Vec<Vec<&str>> = Vec::new();
+/// One step's ACTIVE lines as (indent, text without the indent).
+type Step<'a> = Vec<(usize, &'a str)>;
+
+/// The steps whose `uses:` names `action` (a prefix, e.g. `owner/repo@`).
+fn steps_using<'a>(workflow: &'a str, action: &str) -> Vec<Step<'a>> {
+    let uses = format!("uses: {action}");
+    steps(workflow)
+        .into_iter()
+        .filter(|s| s.iter().any(|(_, l)| l.starts_with(&uses)))
+        .collect()
+}
+
+/// The texts of the lines nested under the step's `key` line: those after
+/// it, indented deeper, up to the first that is not. Empty when the step
+/// has no such key.
+fn under<'a>(step: &[(usize, &'a str)], key: &str) -> Vec<&'a str> {
+    let mut lines = step.iter().skip_while(|(_, l)| *l != key);
+    let Some((at, _)) = lines.next() else {
+        return Vec::new();
+    };
+    lines.take_while(|(i, _)| i > at).map(|(_, l)| *l).collect()
+}
+
+/// Every step of every job: comments and blanks dropped, so a
+/// commented-out key is absent rather than present. A step starts at a
+/// `- ` item at the indent of the FIRST item under `steps:` -- so a deeper
+/// `- ` (a list under `with:`, a line of a `run: |` block) stays inside
+/// its step -- and the list ends when a non-item line falls back to the
+/// `steps:` key's own indent. The item line keeps its indent and loses its
+/// `- `, so the step's own keys sit deeper than it.
+fn steps(workflow: &str) -> Vec<Step<'_>> {
+    let mut out: Vec<Step<'_>> = Vec::new();
     // (indent of `steps:`, indent of its items once the first is seen)
     let mut owner: Option<(usize, Option<usize>)> = None;
     for (indent, body) in active_lines(workflow) {
@@ -78,51 +102,48 @@ fn active_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
     text.lines().filter_map(|line| {
         let body = line.trim_start();
         let active = !body.is_empty() && !body.starts_with('#');
-        active.then(|| (line.len().saturating_sub(body.len()), body))
+        active.then(|| (line.len().saturating_sub(body.len()), body.trim_end()))
     })
 }
 
 /// One line under a `steps:` key: open a step, extend the current one, or
 /// close the list. Returns the owner state for the next line.
 fn place<'a>(
-    out: &mut Vec<Vec<&'a str>>,
+    out: &mut Vec<Step<'a>>,
     (key, item): (usize, Option<usize>),
     indent: usize,
     body: &'a str,
 ) -> Option<(usize, Option<usize>)> {
     let is_item = body.starts_with("- ") && item.is_none_or(|i| i == indent);
     if is_item {
-        out.push(vec![body.trim_start_matches("- ").trim()]);
+        out.push(vec![(indent, body.trim_start_matches("- ").trim())]);
         return Some((key, Some(indent)));
     }
     if indent <= key {
         return None;
     }
     if let Some(step) = out.last_mut() {
-        step.push(body.trim());
+        step.push((indent, body));
     }
     Some((key, item))
 }
 
-/// The step parser must not count what a substring count would: a
-/// commented-out override, or one in a neighbouring step.
+/// The parser must not see what a substring count would: a commented-out
+/// override, one in a neighbouring step, or one under the wrong key.
 #[test]
 fn a_step_sees_only_its_own_active_lines() {
-    let yml = "jobs:\n  a:\n    steps:\n      - uses: cachix/cachix-action@x\n        with:\n          # installCommand: nope\n          name: c\n          - nested\n      - run: echo\n        # installCommand: elsewhere\n  b:\n    runs-on: x\n";
+    let yml = "jobs:\n  a:\n    steps:\n      - uses: cachix/cachix-action@x\n        with:\n          # installCommand: nope\n          name: c\n          - nested\n        env:\n          installCommand: wrong-key\n      - run: echo\n        # installCommand: elsewhere\n  b:\n    runs-on: x\n";
     let s = steps(yml);
-    assert_eq!(s.len(), 2, "{s:?}");
-    assert_eq!(
-        s.first().map(Vec::as_slice),
-        Some(
-            &[
-                "uses: cachix/cachix-action@x",
-                "with:",
-                "name: c",
-                "- nested"
-            ][..]
-        )
-    );
-    assert_eq!(s.get(1).map(Vec::as_slice), Some(&["run: echo"][..]));
+    let texts: Vec<Vec<&str>> = s
+        .iter()
+        .map(|st| st.iter().map(|(_, l)| *l).collect())
+        .collect();
+    assert_eq!(texts.len(), 2, "{texts:?}");
+    assert_eq!(texts.get(1).map(Vec::as_slice), Some(&["run: echo"][..]));
+    let first = s.first().map(Vec::as_slice).unwrap_or_default();
+    assert_eq!(under(first, "with:"), ["name: c", "- nested"]);
+    assert_eq!(under(first, "env:"), ["installCommand: wrong-key"]);
+    assert!(under(first, "absent:").is_empty());
 }
 
 #[test]
