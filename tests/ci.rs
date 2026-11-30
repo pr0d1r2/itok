@@ -331,14 +331,21 @@ fn the_cachix_push_cannot_cancel_a_passing_build() {
     let build = marker(&w, r#"run: nix build ".#$PACKAGE""#);
     let push = marker(&w, "run: cachix push pr0d1r2");
     assert!(build < push, "the push must follow the build");
-    assert!(
-        w[build.saturating_sub(120)..build].contains("timeout-minutes: 10")
-    );
+    assert!(has_key_line(
+        &w[build.saturating_sub(120)..build],
+        "timeout-minutes: 10"
+    ));
     assert!(bounded_best_effort(&w[push.saturating_sub(120)..push]));
 }
 
+/// Whole-line match, so `timeout-minutes: 50` cannot stand in for `: 5`.
+fn has_key_line(step: &str, key_value: &str) -> bool {
+    step.lines()
+        .any(|line| line.trim().trim_start_matches("- ") == key_value)
+}
+
 fn bounded_best_effort(step: &str) -> bool {
-    step.contains("timeout-minutes: 5")
+    has_key_line(step, "timeout-minutes: 5")
         && step.contains("continue-on-error: true")
 }
 
