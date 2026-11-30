@@ -316,6 +316,32 @@ fn cache_work_cannot_cancel_a_passing_gate() {
     );
 }
 
+/// #115: a slow cache upload must not cancel a job whose build passed. The
+/// cachix post-step push is replaced by an explicit, bounded, best-effort
+/// push after the build, and the tight bound sits on the build step.
+#[test]
+fn the_cachix_push_cannot_cancel_a_passing_build() {
+    let w = workflow();
+    for step in steps_using(&w, "cachix/cachix-action@") {
+        assert!(
+            under(&step, "with:").contains(&"skipPush: true"),
+            "cachix-action may push in its post step:\n{step:#?}"
+        );
+    }
+    let build = marker(&w, r#"run: nix build ".#$PACKAGE""#);
+    let push = marker(&w, "run: cachix push pr0d1r2");
+    assert!(build < push, "the push must follow the build");
+    assert!(
+        w[build.saturating_sub(120)..build].contains("timeout-minutes: 10")
+    );
+    assert!(bounded_best_effort(&w[push.saturating_sub(120)..push]));
+}
+
+fn bounded_best_effort(step: &str) -> bool {
+    step.contains("timeout-minutes: 5")
+        && step.contains("continue-on-error: true")
+}
+
 /// B49: the gate's 15-minute bound must time the checks, not the shell
 /// build. The shell is materialised by an earlier, separately bounded step.
 #[test]
