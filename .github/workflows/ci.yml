@@ -316,18 +316,17 @@ jobs:
       # being defined: defining an output and publishing one are two
       # different jobs, and only the second is what "callable" means.
       #
-      # BEFORE the build, not after: cachix-action installs a nix
-      # post-build-hook, so it pushes paths realised WHILE IT IS ARMED.
-      # Placed after `nix build` it would arm on a store that already has
-      # everything and push nothing -- silently, and green.
+      # This step only PREPARES the push: it installs the client and stores
+      # the token. `skipPush` arms no post-build hook, so the arming order
+      # V113 describes no longer decides what is published -- the explicit
+      # `cachix push` of `./result` after the build does (#115).
       #
-      # GUARDED on the token by cachix-action itself: with `authToken`
-      # empty it configures the substituter and skips the push rather than
-      # failing. That is what makes it safe here, because a `pull_request`
-      # from a FORK gets no secrets, and a hard-required push would turn
-      # every outside contribution red for a reason having nothing to do
-      # with the contribution. No token = still built, still gated, just
-      # not shared. The cache stays a SPEEDUP and is never a gate: nothing
+      # BEST-EFFORT on the token: a `pull_request` from a FORK gets no
+      # secrets, so there the push step fails and `continue-on-error`
+      # keeps the job green. A hard-required push would turn every outside
+      # contribution red for a reason having nothing to do with the
+      # contribution. No token = still built, still gated, just not
+      # shared. The cache stays a SPEEDUP and is never a gate: nothing
       # in this file may depend on a push having happened.
       #
       # INSTALLED FROM OUR LOCK, not the action's default. The default is
