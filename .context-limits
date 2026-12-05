@@ -71,6 +71,14 @@
 # this landed -- 35,813 against 36,000 -- which is the same "fires on the
 # next legitimate sentence" state the seventh raise was itself
 # correcting. 41,000 against 36,400 is ~12.6%, inside the band.
+# SPEC.md 52,000 -> 36,600, the SECOND lowering, and the one V123's ratchet
+# existed to force. The ratchet hit its cap (`SPEC.md 8`) with nothing that
+# reduced the spec on a schedule, so #112 could not land. The reduction is
+# the archive: `mth archive --records .spec-records` moved 152 finished rows
+# to `SPEC-ARCHIVE.md` as stubs (ids, statuses, citations stay), 51,999 ->
+# 32,393 itok. 36,600 against 32,393 is ~13%, inside the band. The cause and
+# the fix are recorded as B50; the reason lives in its commit (V26).
+#
 # History: 19,542 -> 20,500 (T49) -> 21,500 -> 25,000 -> 27,500 -> 31,000
 # -> 34,000 -> 36,000 -> 41,000 -> 46,000 -> 52,000. Ten raises, every addition correct: the spec grows
 # because the project does (103 invariants). Why each raise was justified
@@ -139,5 +147,5 @@
 # commit rather than here (V26). A README that grows because the project went
 # public is the project growing; a README that grows every week is not, and
 # the next raise should be asked to prove which it is.
-SPEC.md    52000
+SPEC.md    36600
 README.md  5800

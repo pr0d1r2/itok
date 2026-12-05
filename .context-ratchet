@@ -26,5 +26,5 @@
 # ceiling to save a file. A separate registry costs one more read and
 # cannot break the gate it stands beside.
 
-SPEC.md    8
+SPEC.md    0
 README.md  0
