@@ -123,6 +123,10 @@ must-package = [
   "README.md",
   # read by cli, hygiene, concurrency and spec_compact
   "SPEC.md",
+  # read by spec_compact's row guard and compaction verifier (B50): the
+  # sink `mth archive` moves finished rows' text into, beside the stubs
+  # that stay in SPEC.md
+  "SPEC-ARCHIVE.md",
   # the `license = "MIT"` field is a claim ABOUT this file
   "LICENSE",
   # THE EXCEPTION: nothing reads this, and it is here anyway. A licence
