@@ -233,6 +233,7 @@
             pkgs.cargo
             pkgs.clippy
             pkgs.rustfmt
+            pkgs.rust-analyzer
             pkgs.cargo-nextest
             pkgs.cargo-llvm-cov
             # llvm-cov / llvm-profdata come from the LLVM package, wired
