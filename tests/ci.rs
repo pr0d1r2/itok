@@ -187,6 +187,24 @@ fn the_flake_exports_intel_macos() {
     );
 }
 
+/// The Claude Code rust-analyzer plugin needs the binary on PATH (#122).
+/// It must come from the pinned nixpkgs so its proc-macro server matches
+/// `rustc`, and only in the dev shell -- never `packages.default`.
+#[test]
+fn the_dev_shell_provides_rust_analyzer() {
+    let f = flake();
+    let shell = f.split("devShells").nth(1).unwrap_or_default();
+    assert!(
+        shell.contains("pkgs.rust-analyzer"),
+        "the dev shell must carry rust-analyzer from the pinned nixpkgs"
+    );
+    let before = f.split("devShells").next().unwrap_or_default();
+    assert!(
+        !before.contains("rust-analyzer"),
+        "rust-analyzer is dev-shell only: it must not reach the package"
+    );
+}
+
 #[test]
 fn the_gate_defines_the_standard_ops() {
     let g = gate();
