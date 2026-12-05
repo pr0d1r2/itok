@@ -190,12 +190,17 @@ fn the_flake_exports_intel_macos() {
 /// The Claude Code rust-analyzer plugin needs the binary on PATH (#122).
 /// It must come from the pinned nixpkgs so its proc-macro server matches
 /// `rustc`, and only in the dev shell -- never `packages.default`.
+///
+/// Matched as an ACTIVE list item, not a substring: `# pkgs.rust-analyzer`
+/// contains the name too, and a commented-out package is not on PATH.
 #[test]
 fn the_dev_shell_provides_rust_analyzer() {
     let f = flake();
     let shell = f.split("devShells").nth(1).unwrap_or_default();
+    let active =
+        |l: &str| l.split('#').next().unwrap_or_default().trim().to_owned();
     assert!(
-        shell.contains("pkgs.rust-analyzer"),
+        shell.lines().any(|l| active(l) == "pkgs.rust-analyzer"),
         "the dev shell must carry rust-analyzer from the pinned nixpkgs"
     );
     let before = f.split("devShells").next().unwrap_or_default();
