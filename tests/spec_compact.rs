@@ -187,9 +187,22 @@ fn parse_allow(raw: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// The spec text NOW -- the working tree, not the last commit: `SPEC.md`
+/// plus `SPEC-ARCHIVE.md` if one exists (B50). `mth archive` moves finished
+/// rows' TEXT to the archive and leaves stubs, so the facts a rewrite must
+/// not lose now live across BOTH files, and a verifier that read only
+/// `SPEC.md` would call every archived fact lost.
 fn spec_now() -> String {
-    let p = std::path::Path::new(DIR).join("SPEC.md");
-    std::fs::read_to_string(p).unwrap_or_default()
+    let mut out = String::new();
+    for (_, spec) in spec_files() {
+        out.push_str(&spec);
+        out.push('\n');
+    }
+    out
+}
+
+fn read_repo_file(path: &str) -> Option<String> {
+    std::fs::read_to_string(std::path::Path::new(DIR).join(path)).ok()
 }
 
 /// `SPEC.md` as of a git ref -- the baseline a rewrite is checked against.
@@ -453,16 +466,30 @@ mod tests {
 /// the checker it stands in for eventually disagrees with it.
 #[test]
 fn every_row_has_exactly_three_field_separators() {
-    let spec = spec_now();
     let mut bad = Vec::new();
-    for line in spec.lines() {
-        let Some(id) = row_id(line) else { continue };
-        let n = separators(line);
-        if n != 3 {
-            bad.push(format!("{id}: {n} separators, expected 3"));
+    for (file, spec) in spec_files() {
+        for line in spec.lines() {
+            let Some(id) = row_id(line) else { continue };
+            let n = separators(line);
+            if n != 3 {
+                bad.push(format!("{file} {id}: {n} separators, expected 3"));
+            }
         }
     }
     assert!(bad.is_empty(), "escape literal pipes as `\\|`:\n{bad:#?}");
+}
+
+/// Both files a row may live in, present ones only (B50): `SPEC.md`, and
+/// once `mth archive` has run the sink its finished rows moved to. The
+/// archive holds the rows' full TEXT while the spec holds stubs, so a row
+/// guard that read only the spec would stop covering the text that moved.
+fn spec_files() -> Vec<(&'static str, String)> {
+    let mut out =
+        vec![("SPEC.md", read_repo_file("SPEC.md").unwrap_or_default())];
+    if let Some(archive) = read_repo_file("SPEC-ARCHIVE.md") {
+        out.push(("SPEC-ARCHIVE.md", archive));
+    }
+    out
 }
 
 /// The row id, when this line is one: `T99|x|...` or `B28|2026-08-30|...`.
