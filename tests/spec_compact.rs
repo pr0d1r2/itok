@@ -205,7 +205,12 @@ fn read_repo_file(path: &str) -> Option<String> {
     std::fs::read_to_string(std::path::Path::new(DIR).join(path)).ok()
 }
 
-/// `SPEC.md` as of a git ref -- the baseline a rewrite is checked against.
+/// The spec text as of a git ref -- the baseline a rewrite is checked
+/// against: `SPEC.md` plus `SPEC-ARCHIVE.md`, the same two files `spec_now`
+/// reads. A baseline missing one half would call every archived fact
+/// already-lost-proof, so a rewrite could empty the archive undetected. An
+/// absent file (revisions before the move) shows as a failed `git show`,
+/// which is skipped rather than treated as empty text.
 ///
 /// The `GIT_*` scrub is not decoration. `-C` sets the working DIRECTORY,
 /// while `GIT_DIR` and friends set the git DIRECTORY and WIN over it -- and
@@ -216,13 +221,21 @@ fn read_repo_file(path: &str) -> Option<String> {
 /// second copy that drifts is better than a test that silently reads the
 /// wrong repo.
 fn spec_at(git_ref: &str) -> String {
-    let path = format!("{git_ref}:./SPEC.md");
-    scrubbed_git()
-        .args(["show", &path])
-        .output()
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_default()
+    let mut out = String::new();
+    for path in ["SPEC.md", "SPEC-ARCHIVE.md"] {
+        let Ok(o) = scrubbed_git()
+            .args(["show", &format!("{git_ref}:./{path}")])
+            .output()
+        else {
+            continue;
+        };
+        if !o.status.success() {
+            continue;
+        }
+        out.push_str(&String::from_utf8_lossy(&o.stdout));
+        out.push('\n');
+    }
+    out
 }
 
 /// Every variable through which the invoking repository reaches a child
