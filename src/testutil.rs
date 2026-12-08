@@ -21,13 +21,16 @@ const DIR: &str = env!("CARGO_MANIFEST_DIR");
 /// they check is an identity (`--ollama=X` yields host `X`) and a
 /// difference (two hosts must render differently), and neither depends on
 /// the value being anyone's real endpoint.
+#[cfg(feature = "ollama")]
 pub(crate) const HOST_IP: &str = "192.0.2.10";
 
 /// A second address, for the tests that must show two hosts differing.
+#[cfg(feature = "ollama")]
 pub(crate) const HOST_IP_ALT: &str = "192.0.2.20";
 
 /// A bare hostname, for the `=`-form and default-port paths. `.invalid` is
 /// reserved by RFC 2606 and can never resolve.
+#[cfg(feature = "ollama")]
 pub(crate) const HOST_NAME: &str = "tokhost.invalid";
 
 /// Whether the DOGFOOD tests may run: the ones that read THIS repo's own
