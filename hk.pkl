@@ -325,7 +325,12 @@ local fast = new Mapping<String, Step> {
   ["itok"] {
     glob = List("**/*.rs", "SPEC.md", "README.md", ".context-limits")
     depends = List("doctest")
-    check = "cargo run -q --bin itok -- check || { echo 'hk: a registered path is over its .context-limits ceiling. Compact the file; raising the ceiling is a reviewed decision. See AGENTS.md' >&2; exit 1; }"
+    // Own target dir: `cargo run` drops the build lock BEFORE it execs
+    // `target/debug/itok`, so a cargo step running alongside (readme-badges
+    // and the dev steps are not in this step's `depends`) could replace the
+    // binary in that window -- "could not execute process ... (never
+    // executed)", read as a ceiling failure. A private dir cannot be raced.
+    check = "CARGO_TARGET_DIR=\"$PWD/target/itok-check\" cargo run -q --bin itok -- check || { echo 'hk: a registered path is over its .context-limits ceiling. Compact the file; raising the ceiling is a reviewed decision. See AGENTS.md' >&2; exit 1; }"
   }
   // The FORMAT owner runs the format rules (V14). One implementation, and
   // itok CALLS it -- the ported copy this replaces is what drifted while
