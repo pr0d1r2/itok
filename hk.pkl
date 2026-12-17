@@ -325,11 +325,18 @@ local fast = new Mapping<String, Step> {
   ["itok"] {
     glob = List("**/*.rs", "SPEC.md", "README.md", ".context-limits")
     depends = List("doctest")
-    // Own target dir: `cargo run` drops the build lock BEFORE it execs
-    // `target/debug/itok`, so a cargo step running alongside (readme-badges
-    // and the dev steps are not in this step's `depends`) could replace the
-    // binary in that window -- "could not execute process ... (never
-    // executed)", read as a ceiling failure. A private dir cannot be raced.
+    // Own target dir, the one step V67's "not worth it" does not cover:
+    // V67 is about the build LOCK, and `cargo run` drops that lock BEFORE it
+    // execs `target/debug/itok`, so the RUN sits outside every lock and
+    // every `depends` chain. The racer is not a step of this run -- hk runs
+    // them serially here, and the itok-dev steps never touch this bin -- but
+    // any OTHER cargo in the same worktree (a second hook, a hand-run
+    // `cargo test --no-default-features`). Measured: such a build neither
+    // blocked nor waited while a `cargo run` child was live, and swapped the
+    // binary's inode under it. In the window between that swap and the exec
+    // you get "could not execute process ... (never executed)", which reads
+    // as a ceiling failure. A private dir cannot be raced; the price is one
+    // extra build of the bin.
     check = "CARGO_TARGET_DIR=\"$PWD/target/itok-check\" cargo run -q --bin itok -- check || { echo 'hk: a registered path is over its .context-limits ceiling. Compact the file; raising the ceiling is a reviewed decision. See AGENTS.md' >&2; exit 1; }"
   }
   // The FORMAT owner runs the format rules (V14). One implementation, and
