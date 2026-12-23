@@ -380,7 +380,7 @@ fn the_shell_build_has_its_own_bound() {
     let shell = marker(&y, "run: nix develop --command true");
     let check = marker(&y, "run: nix develop --command hk check --all --check");
     assert!(shell < check);
-    assert!(y[shell.saturating_sub(40)..shell].contains("timeout-minutes: 25"));
+    assert!(y[shell.saturating_sub(40)..shell].contains("timeout-minutes: 45"));
 }
 
 /// V75 amends V31: nix is now this crate's OWN toolchain rather than a
