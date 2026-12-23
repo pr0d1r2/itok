@@ -97,7 +97,7 @@ jobs:
     #   10  the binary cache above removed those 8 minutes; worst is now
     #       `gate (macos-latest)` at 4m43s, with 4m32s and 2m54s beside it
     #
-    # These measurements are historical. The current job bound is 50 minutes:
+    # These measurements are historical. The current job bound is 75 minutes:
     # the net above 25 (shell), 15 (gate) and two 3-minute cache steps. A bound nobody
     # revisits drifts back toward the 360-minute default that hid B21 for three
     # hours -- and a bound is only worth having if it is tight enough to fire
@@ -108,7 +108,7 @@ jobs:
     # and on itok#52 it cancelled a PASSED gate while the new store was
     # being compressed. Each cache step carries its own small bound and may
     # fail; this job bound is only the net above their sum.
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       # Pinned to commit SHAs, not tags. A tag is mutable: whoever controls
       # the action can move `v4` to different code, and every workflow that
@@ -154,8 +154,8 @@ jobs:
       # same bound around the same mixed cost; splitting it makes each bound
       # measure one thing, which is what lets a log say WHICH half ran out.
       # A cold build of the pinned Rust tools is legitimate work and gets
-      # 25 minutes; a warm shell passes in seconds.
-      - timeout-minutes: 25
+      # 45 minutes (B50); a warm shell passes in seconds.
+      - timeout-minutes: 45
         run: nix develop --command true
 
       # NO Nix store cache. The shell is substituted from cache.nixos.org and
