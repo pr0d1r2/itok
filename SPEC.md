@@ -360,3 +360,4 @@ B47|2026-10-29|A|A
 B48|2026-11-14|A|A
 B49|2026-11-17|A|A
 B50|2026-12-23|A|A
+B51|2026-12-24|the ceiling ratchet (V123) hit its cap with nothing that reduced the spec on a schedule ∴ the next task that had to add a row could not land (#112 failed three times, each attempt raised the ceiling)|`mth archive` moved finished §T and §B rows to SPEC-ARCHIVE.md, ceiling lowered 52000 -> 36000, count reset 8 -> 0\|V123
