@@ -605,13 +605,23 @@ fn read_now(path: &str) -> String {
         .unwrap_or_default()
 }
 
-/// One file as of a git ref. Empty when the ref or the path is absent --
-/// the caller decides what that means, and says so.
+/// One file as of a git ref. Empty only when the path is absent from that
+/// ref -- the caller decides what that means, and says so. A file that is
+/// present but unreadable is a failure, not an empty baseline.
 fn read_at(git_ref: &str, path: &str) -> String {
-    scrubbed_git()
-        .args(["show", &format!("{git_ref}:./{path}")])
-        .output()
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+    let spec = format!("{git_ref}:./{path}");
+    let present = scrubbed_git()
+        .args(["cat-file", "-e", &spec])
+        .status()
+        .is_ok_and(|s| s.success());
+    if !present {
+        return String::new();
+    }
+    let out = scrubbed_git().args(["show", &spec]).output();
+    assert!(
+        out.as_ref().is_ok_and(|o| o.status.success()),
+        "{spec} exists but could not be read"
+    );
+    out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default()
 }
