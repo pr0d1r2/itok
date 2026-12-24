@@ -306,7 +306,11 @@ fn verify_against_head() {
     let base = std::env::var("ITOK_BASE").unwrap_or_else(|_| "HEAD".to_owned());
     let old = spec_at(&base);
     assert!(!old.is_empty(), "no SPEC.md at {base}");
-    let missing = lost(&old, &spec_now(), &allow_from_env());
+    // `mth archive` MOVES row text into SPEC-ARCHIVE.md; reading only
+    // SPEC.md would call every archived fact lost.
+    let new = format!("{}\n{}", spec_now(), read_now("SPEC-ARCHIVE.md"));
+    let old = format!("{old}\n{}", read_at(&base, "SPEC-ARCHIVE.md"));
+    let missing = lost(&old, &new, &allow_from_env());
     for t in &missing {
         println!("LOST: {t}");
     }

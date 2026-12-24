@@ -122,7 +122,10 @@ must-package = [
   # src/docs.rs freezes the generated command block against it
   "README.md",
   # read by cli, hygiene, concurrency and spec_compact
+  # (spec_compact also reads SPEC-ARCHIVE.md, below)
   "SPEC.md",
+  # verify_against_head reads the archived row text it moved out of SPEC.md
+  "SPEC-ARCHIVE.md",
   # the `license = "MIT"` field is a claim ABOUT this file
   "LICENSE",
   # THE EXCEPTION: nothing reads this, and it is here anyway. A licence
