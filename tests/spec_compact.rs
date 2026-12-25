@@ -293,6 +293,18 @@ fn derive_report() {
     );
 }
 
+/// A spec and the files its rows were moved into, as one text: `mth
+/// archive` moves row text to SPEC-ARCHIVE.md and the vertical split moves
+/// rationale to SPEC.why.md, so reading only SPEC.md would call every moved
+/// fact lost.
+fn text_pair(spec: String, read: impl Fn(&str) -> String) -> String {
+    format!(
+        "{spec}\n{}\n{}",
+        read("SPEC-ARCHIVE.md"),
+        read("SPEC.why.md")
+    )
+}
+
 /// The verification pass: run AFTER a rewrite, against the pre-rewrite
 /// spec.
 ///
@@ -306,10 +318,11 @@ fn verify_against_head() {
     let base = std::env::var("ITOK_BASE").unwrap_or_else(|_| "HEAD".to_owned());
     let old = spec_at(&base);
     assert!(!old.is_empty(), "no SPEC.md at {base}");
-    // `mth archive` MOVES row text into SPEC-ARCHIVE.md; reading only
-    // SPEC.md would call every archived fact lost.
-    let new = format!("{}\n{}", spec_now(), read_now("SPEC-ARCHIVE.md"));
-    let old = format!("{old}\n{}", read_at(&base, "SPEC-ARCHIVE.md"));
+    // `mth archive` MOVES row text into SPEC-ARCHIVE.md, and the vertical
+    // split moves rationale into SPEC.why.md; reading only SPEC.md would
+    // call every moved fact lost. The pair is one text.
+    let new = text_pair(spec_now(), read_now);
+    let old = text_pair(old, |p| read_at(&base, p));
     let missing = lost(&old, &new, &allow_from_env());
     for t in &missing {
         println!("LOST: {t}");
@@ -624,4 +637,30 @@ fn read_at(git_ref: &str, path: &str) -> String {
     );
     out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default()
+}
+
+/// The vertical split's shape: `SPEC.why.md` is one `ID| rationale` line per
+/// `section V` row of `SPEC.md`, in the same order, and names no id the spec lacks.
+///
+/// Rules stay in `SPEC.md`, rationale in `SPEC.why.md`, keyed by row id
+/// (`-` for a row with none). A why row with no rule is an orphan essay; a
+/// rule with no why row is a row nobody decided about -- both read like a
+/// clean split and neither is one.
+#[test]
+fn every_invariant_has_exactly_one_why_row_in_order() {
+    let spec = spec_now();
+    let rules: Vec<&str> = spec
+        .lines()
+        .filter_map(|l| l.split(':').next())
+        .filter(|id| id.starts_with('V') && id.len() > 1)
+        .filter(|id| id.chars().skip(1).all(|c| c.is_ascii_digit()))
+        .collect();
+    let why = read_now("SPEC.why.md");
+    let keyed: Vec<&str> =
+        why.lines().filter_map(|l| l.split('|').next()).collect();
+    assert_eq!(
+        rules, keyed,
+        "SPEC.why.md must key every section V row, in order"
+    );
+    assert!(why.lines().all(|l| l.contains('|')), "`ID| rationale`");
 }

@@ -139,5 +139,9 @@
 # commit rather than here (V26). A README that grows because the project went
 # public is the project growing; a README that grows every week is not, and
 # the next raise should be asked to prove which it is.
-SPEC.md    36000
+# The vertical split (#126): rationale moved to SPEC.why.md, so SPEC.md fell
+# 32,258 -> 24,880 (o200k) and the ceiling LOWERS 36,000 -> 28,000 (~12.5%).
+# The why file is budgeted too, not merely moved out of sight: 7,855 -> 9,000.
+SPEC.md    28000
+SPEC.why.md  9000
 README.md  5800

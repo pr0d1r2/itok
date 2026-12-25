@@ -126,6 +126,8 @@ must-package = [
   "SPEC.md",
   # verify_against_head reads the archived row text it moved out of SPEC.md
   "SPEC-ARCHIVE.md",
+  # spec_compact checks every §V row has its why row, and reads the pair
+  "SPEC.why.md",
   # the `license = "MIT"` field is a claim ABOUT this file
   "LICENSE",
   # THE EXCEPTION: nothing reads this, and it is here anyway. A licence
