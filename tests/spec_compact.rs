@@ -625,3 +625,56 @@ fn read_at(git_ref: &str, path: &str) -> String {
     out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default()
 }
+
+// ----------------------------------------------------------------- rungs
+//
+// V126: the release target is the lowest `ships` version above the newest
+// tag, so a V70 rung no milestone declares is invisible to it.
+
+/// V70's rungs below `1.0` that the T table must declare, by milestone.
+const RUNGS: [(&str, &str); 4] = [
+    ("M4", "0.4.0"),
+    ("M5", "0.6.0"),
+    ("M6", "0.6.0"),
+    ("M7", "0.6.0"),
+];
+
+/// Violations of V126 in the `milestones` array of `mth tasks` json.
+fn rung_violations(doc: &serde_json::Value) -> Vec<String> {
+    let empty = Vec::new();
+    let ms = doc["milestones"].as_array().unwrap_or(&empty);
+    RUNGS
+        .iter()
+        .filter(|(id, rung)| {
+            !ms.iter().any(|m| m["id"] == *id && m["ships"] == *rung)
+        })
+        .map(|(id, rung)| format!("{id} does not ship {rung}"))
+        .collect()
+}
+
+#[test]
+fn spec_declares_every_rung() {
+    let out = Command::new("mth")
+        .args(["tasks", "--format", "json"])
+        .arg(std::path::Path::new(DIR).join("SPEC.md"))
+        .output();
+    assert!(out.is_ok(), "{NO_MTH}");
+    let out = out.map(|o| o.stdout).unwrap_or_default();
+    let doc: serde_json::Value =
+        serde_json::from_slice(&out).unwrap_or_default();
+    let bad = rung_violations(&doc);
+    assert!(bad.is_empty(), "V126: {bad:?}");
+}
+
+#[test]
+fn rung_check_fails_when_a_declaration_is_removed() {
+    let m = |id: &str, ships: Option<&str>| serde_json::json!({"id": id, "ships": ships});
+    let full = serde_json::json!({"milestones": [
+        m("M4", Some("0.4.0")), m("M5", Some("0.6.0")), m("M6", Some("0.6.0")),
+        m("M7", Some("0.6.0")), m("M10", Some("0.8.0"))]});
+    assert!(rung_violations(&full).is_empty());
+    let gap = serde_json::json!({"milestones": [
+        m("M4", None), m("M5", Some("0.6.0")), m("M6", Some("0.6.0")),
+        m("M7", Some("0.6.0")), m("M10", Some("0.8.0"))]});
+    assert_eq!(rung_violations(&gap), ["M4 does not ship 0.4.0"]);
+}

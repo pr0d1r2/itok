@@ -172,6 +172,7 @@ V124: **a linter that reads a FILE is ⊥ an auditor that reads what the file ca
 
 V125: **run the STRICTER setting & write down what you decline; an exemption with no EXIT is a rule nobody revisits.** `zizmor`'s `pedantic` persona reports code SMELLS — claims about how a file will AGE, ⊥ about what it does today — & this repo runs it as THE setting rather than the default `regular`. RATIONALE: conforming to the stricter reading is what produces the more pristine file, & the 4 findings pedantic added here were ⊥ style — 2 `run:` blocks had their source assembled AROUND an expression instead of reading a variable (safe only ∵ every input HAPPENED to be workflow-authored), & 2 jobs are anonymous ∵ a `name:` renames all 12 required status checks & strands `main` unmergeable (B40). ∴ the price of the stricter setting is a LEDGER — `.github/zizmor.yml` — & each entry carries (a) the finding is REAL, (b) WHY it is declined, (c) the CONDITION that retires it. VERIFIED line-scoped, ⊥ rule-wide: a THIRD anonymous job in the same file is still reported ∴ the entry suppresses an INSTANCE & the audit stays live — the failure mode of every ignore file is disabling the rule while appearing to excuse one case. GENERALLY: a suppression is a CLAIM like any other (V17) & decays like one; the exit condition is its runner.
 V492: **a workspace helper duplicates the root deny list to stay detachable.** Cargo lint settings do not cascade into an extracted member, so `dev/` carries the same deny list locally; `publish=false` and release=false keep the helper out of consumers and releases.
+V126: **every rung below `1.0` on V70's ladder is DECLARED as a milestone `ships` version.** The release target is the LOWEST declared `ships` above the newest tag, read by `mth tasks --format json`; a rung stated only in V70's prose is invisible to it. `0.4` = M4, `0.6` = M5-M7. `tests/spec_compact.rs` fails when one of those milestones does not ship its rung (B52).
 
 ## §T TASKS
 
@@ -180,9 +181,9 @@ V492: **a workspace helper duplicates the root deny list to stay detachable.** C
 | M1 | offline core — estimate + report | T1-T4, T12 | `itok estimate`/`itok e` green on a real tree, json stable, `--budget` gates |
 | M2 | full ladder + gate + extract | T5, T7-T11, T13-T24, T69, T78-T80, T85, T88 | `--bpe`/`--ollama`/`diff`/`check`/`doctor`/`log`/`fit` done, subtree-split rehearsed |
 | M3 | publish — crates.io-ready, public CI | T25-T29, T52, T53, T107 | `cargo publish --dry-run` clean, public CI green, no origin-repo ref shipped, docs regenerate, `itok` installs |
-| M4 | runtime introspection — read-only ledger (V41, V42) | T30-T38, T49, T72-T77, T86, T87 | `itok trace`/`itok top` green on itok's OWN sessions, accounted-vs-unaccounted stated, calibration factor + `n` reported, zero interception |
-| M5 | reduction — the standalone pipe filter | T39-T41 | `cmd \| itok cap 10k` useful w/ no agent & no hook, every applied rung named in the footer, cut is resumable & deterministic |
-| M6 | enforcement — policy · guard · fuse | T43-T46 | hook adapter decides from `.context-policy`, fuse graduated + always overridable, every trip/cap/override lands in the ledger |
+| M4 | runtime introspection — read-only ledger (V41, V42) — ships as `0.4.0` | T30-T38, T49, T72-T77, T86, T87 | `itok trace`/`itok top` green on itok's OWN sessions, accounted-vs-unaccounted stated, calibration factor + `n` reported, zero interception |
+| M5 | reduction — the standalone pipe filter — ships as `0.6.0` | T39-T41 | `cmd \| itok cap 10k` useful w/ no agent & no hook, every applied rung named in the footer, cut is resumable & deterministic |
+| M6 | enforcement — policy · guard · fuse — ships as `0.6.0` | T43-T46 | hook adapter decides from `.context-policy`, fuse graduated + always overridable, every trip/cap/override lands in the ledger |
 | M9 | public exposure — ships as `0.3.0-rc.1` | T59 | repo public, `0.3.0-rc.1` published & installed from crates.io, then `0.3.0`; badges resolve |
 | M10 | CI hardening — ships as `0.8.0` | T60 | matrix (linux + macos-arm) green over a streak, release automation, MSRV axis |
 | M11 | closure — ships as `1.0.0` | T61 | public feedback folded; CLI surface + json contract frozen |
@@ -190,7 +191,7 @@ V492: **a workspace helper duplicates the root deny list to stay detachable.** C
 | M12 | correctness sweep -- one rule per PATH (B11) | T81-T84, T89, T105 | every rule carried to every sibling path; a gated flag names its feature; the fleet answers in parallel |
 | M13 | live awareness — throughput badge | T94-T97, T100-T104, T106 | `itok rate` returns a pre-formatted string a statusline hook can display; `itok.toml` carries color thresholds; cell 1 reads as a FILL GAUGE against the MEASURED compaction point ∴ the badge names the first compaction before it lands |
 | M14 | the fleet can CALL it -- a consumable package, ⊥ a dev shim | T99, T109, T112 | `nix build .#default` yields an `itok` binary, CI pushes it to the cache both repos already read, & a consumer flake pinning the `v0.3.2` tag (T112, flake declares `x86_64-darwin`) gates on `itok check` without building itok from source |
-| M7 | runtime CI — replay & regression | T47, T48 | a recorded ledger replays deterministically offline ∴ policy A/B w/o an agent; a run over session budget fails CI |
+| M7 | runtime CI — replay & regression — ships as `0.6.0` | T47, T48 | a recorded ledger replays deterministically offline ∴ policy A/B w/o an agent; a run over session budget fails CI |
 
 T1|x|A|V13
 T2|x|A|V4,V8
@@ -361,3 +362,4 @@ B48|2026-11-14|A|A
 B49|2026-11-17|A|A
 B50|2026-12-23|A|A
 B51|2026-12-24|the ceiling ratchet (V123) hit its cap with nothing that reduced the spec on a schedule ∴ the next task that had to add a row could not land (#112 failed three times, each attempt raised the ceiling)|`mth archive` moved finished §T and §B rows to SPEC-ARCHIVE.md, ceiling lowered 52000 -> 36000, count reset 8 -> 0\|V123
+B52|2026-12-26|a rung stated only in V70's prose is invisible to the release target: M4 (`0.4`) & M5-M7 (`0.6`) declared no `ships`, so the lowest DECLARED rung above `v0.3.2` was M10's `0.8.0` while lower rungs stayed open; the loop opened `release: 0.8.0` five times (#56, #89, #104, #107, #108)|M4 declares `0.4.0`, M5-M7 `0.6.0`; test reads `mth tasks --format json`\|V126,V70
