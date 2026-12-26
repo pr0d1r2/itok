@@ -652,8 +652,15 @@ fn rung_violations(doc: &serde_json::Value) -> Vec<String> {
         .collect()
 }
 
+/// Gated on `ITOK_DOGFOOD` like `the_baseline_is_read_from_git`: `mth` is a
+/// dev-shell binary, and a consumer running `cargo test` on the published
+/// .crate has no reason to have it. The gate sets the variable, so the
+/// hard failure on a missing `mth` still holds where it matters.
 #[test]
 fn spec_declares_every_rung() {
+    if std::env::var_os("ITOK_DOGFOOD").is_none() {
+        return;
+    }
     let out = Command::new("mth")
         .args(["tasks", "--format", "json"])
         .arg(std::path::Path::new(DIR).join("SPEC.md"))
