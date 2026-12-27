@@ -21,6 +21,13 @@
 # catching the problem (V71). It catches RUNAWAY growth; T70's compaction
 # machine pays the debt -- two jobs, and conflating them made the ceiling
 # useless at both.
+# SPEC.md 36,000 -> 25,000, a LOWERING (#126), and SPEC.why.md is budgeted
+# beside it so the rationale is moved, not hidden. The vertical split put
+# each V row's rules in SPEC.md and its evidence, history and rejected
+# alternatives in SPEC.why.md, keyed by row id. Measured (o200k): SPEC.md
+# 32,557 -> 22,020; SPEC.why.md 11,693. 25,000 against 22,020 is ~13.5%,
+# 13,200 against 11,693 is ~12.9%. .context-ratchet stays 0 for both.
+#
 # The TENTH covers one session's worth of §V and §B: V114-V122, T100-T107,
 # B29-B33. The badge learned what it was measuring (a level against a
 # measured compaction point, growth instead of re-billing, a clock), and
@@ -139,5 +146,6 @@
 # commit rather than here (V26). A README that grows because the project went
 # public is the project growing; a README that grows every week is not, and
 # the next raise should be asked to prove which it is.
-SPEC.md    36000
+SPEC.md       25000
+SPEC.why.md  13200
 README.md  5800
