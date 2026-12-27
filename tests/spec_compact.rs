@@ -276,6 +276,17 @@ fn whole_spec_now() -> String {
     )
 }
 
+/// The baseline counterpart of `whole_spec_now`: the same three files as of
+/// `git_ref`. `spec` is the `SPEC.md` already read from that ref. A file a
+/// ref predates is empty (`read_at`), so pre-split revisions still compare.
+fn whole_spec_at(git_ref: &str, spec: &str) -> String {
+    format!(
+        "{spec}\n{}\n{}",
+        read_at(git_ref, "SPEC-ARCHIVE.md"),
+        read_at(git_ref, "SPEC.why.md")
+    )
+}
+
 /// `#[ignore]` because it is a tool, not an assertion -- the gate compiles
 /// it so it cannot rot, and a human runs it when paying down the debt
 /// (V38's shape, from `live_ollama_smoke`).
@@ -321,7 +332,7 @@ fn verify_against_head() {
     let old = spec_at(&base);
     assert!(!old.is_empty(), "no SPEC.md at {base}");
     let new = whole_spec_now();
-    let old = format!("{old}\n{}", read_at(&base, "SPEC-ARCHIVE.md"));
+    let old = whole_spec_at(&base, &old);
     let missing = lost(&old, &new, &allow_from_env());
     for t in &missing {
         println!("LOST: {t}");
