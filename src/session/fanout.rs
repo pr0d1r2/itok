@@ -11,7 +11,7 @@
 //! Absent stays absent (V47): a rollup over sessions that carried no
 //! `usage` reports `None`, not a zero.
 
-use super::{Session, window};
+use super::{Session, Turn, window};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -36,8 +36,9 @@ pub struct Rollup {
     pub root: String,
     /// Windows involved: the root plus every descendant (V60's N).
     pub windows: usize,
-    /// SUM of billed input across all of them.
-    pub billed_input: u64,
+    /// SUM of billed input across all of them, `None` when no window
+    /// reported any (V47).
+    pub billed_input: Option<u64>,
     /// SUM of output tokens, `None` when no window reported any.
     pub output: Option<u64>,
     /// The largest single window, to set the SUM against: the number a
@@ -113,8 +114,8 @@ impl Ledger {
 fn sum(root: &str, sessions: &[&Session]) -> Rollup {
     let billed = sessions
         .iter()
-        .map(|s| s.billed_input())
-        .fold(0u64, u64::saturating_add);
+        .flat_map(|s| s.turns.iter().filter_map(Turn::billed_input))
+        .reduce(u64::saturating_add);
     let outputs = sessions.iter().filter_map(|s| s.output_tokens());
     Rollup {
         root: root.to_owned(),
@@ -177,7 +178,7 @@ mod tests {
         assert_eq!(got.len(), 1);
         let r = got.first().cloned().unwrap_or_else(|| sum("", &[]));
         assert_eq!(r.windows, 13);
-        assert_eq!(r.billed_input, 700);
+        assert_eq!(r.billed_input, Some(700));
         assert_eq!(r.output, Some(17));
         // The biggest window is 100: nothing was ever billed at 700.
         assert_eq!(r.peak_window, Some(100));
@@ -192,7 +193,7 @@ mod tests {
         l.add("grandkid", Some("kid"), session(&[30], None));
         let got = l.rollups();
         assert_eq!(got.len(), 1);
-        assert_eq!(got.first().map(|r| r.billed_input), Some(60));
+        assert_eq!(got.first().and_then(|r| r.billed_input), Some(60));
         assert_eq!(got.first().map(|r| r.windows), Some(3));
     }
 
@@ -216,10 +217,23 @@ mod tests {
         l.add("orphan", Some("missing"), session(&[7], None));
         l.add("x", Some("y"), session(&[1], None));
         l.add("y", Some("x"), session(&[2], None));
-        let total: u64 = l.rollups().iter().map(|r| r.billed_input).sum();
+        let total: u64 =
+            l.rollups().iter().filter_map(|r| r.billed_input).sum();
         assert_eq!(total, 10);
         assert!(!l.is_empty());
         assert_eq!(l.len(), 3);
+    }
+
+    /// V47: a session with no usage is absent, not zero, and an explicit
+    /// zero is still a value.
+    #[test]
+    fn absent_billed_input_stays_none_and_zero_stays_zero() {
+        let mut l = Ledger::new();
+        l.add("none", None, Session::default());
+        l.add("zero", None, session(&[0], None));
+        let got = l.rollups();
+        assert_eq!(got.first().and_then(|r| r.billed_input), None);
+        assert_eq!(got.get(1).and_then(|r| r.billed_input), Some(0));
     }
 
     #[test]
