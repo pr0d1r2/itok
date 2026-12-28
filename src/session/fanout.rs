@@ -149,6 +149,51 @@ pub fn subagent_transcripts(parent: &Path) -> Vec<PathBuf> {
     found
 }
 
+fn read_session(path: &Path) -> Option<Session> {
+    let text = std::fs::read_to_string(path).ok()?;
+    Some(super::claude_code::parse(super::complete_prefix(&text)))
+}
+/// The fan-out beneath one transcript, read from disk: the parent as the
+/// root and each `subagents/*.jsonl` beside it as a child window.
+///
+/// `None` when nothing fanned out -- a one-window session has no SUM to
+/// add to what the headroom row already says (V71). An unreadable
+/// subagent transcript is skipped rather than failing the report.
+#[must_use]
+pub fn rollup_beside(parent: &Path) -> Option<Rollup> {
+    let kids = subagent_transcripts(parent);
+    if kids.is_empty() {
+        return None;
+    }
+    let mut ledger = Ledger::new();
+    ledger.add("", None, read_session(parent)?);
+    for (i, kid) in kids.iter().enumerate() {
+        if let Some(s) = read_session(kid) {
+            ledger.add(&format!("sub-{i:06}"), Some(""), s);
+        }
+    }
+    ledger.rollups().into_iter().next()
+}
+
+impl Rollup {
+    /// The line `doctor --session` prints: the SUM, set against the
+    /// largest single window so the two are never confused (V60).
+    #[must_use]
+    pub fn human(&self) -> String {
+        let n = |v: Option<u64>| {
+            v.map_or_else(|| "--".to_owned(), |x| x.to_string())
+        };
+        format!(
+            "  fan-out    {} windows, SUM billed input {} output {} \
+             (largest single window {})\n",
+            self.windows,
+            n(self.billed_input),
+            n(self.output),
+            n(self.peak_window),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,5 +330,39 @@ mod tests {
         assert_eq!(names, ["agent-a.jsonl", "agent-b.jsonl"]);
         assert!(subagent_transcripts(&d.join("none.jsonl")).is_empty());
         std::fs::remove_dir_all(&d).ok();
+    }
+
+    fn usage_line(tok: u64) -> String {
+        format!(
+            "{{\"type\":\"assistant\",\"uuid\":\"a\",\"message\":{{\"role\":\"assistant\",\"content\":[],\"usage\":{{\"input_tokens\":{tok},\"output_tokens\":1}}}}}}\n"
+        )
+    }
+
+    fn write_fan_out(d: &Path) {
+        let _ = std::fs::remove_dir_all(d);
+        let sub = d.join("s1").join("subagents");
+        std::fs::create_dir_all(&sub).unwrap_or_default();
+        std::fs::write(d.join("s1.jsonl"), usage_line(100)).unwrap_or_default();
+        std::fs::write(sub.join("a.jsonl"), usage_line(40)).unwrap_or_default();
+        std::fs::write(sub.join("b.jsonl"), usage_line(60)).unwrap_or_default();
+    }
+
+    #[test]
+    fn rollup_beside_sums_parent_and_subagent_files() {
+        let d = std::env::temp_dir()
+            .join(format!("itok-fanout-beside-{}", std::process::id()));
+        write_fan_out(&d);
+        let r = rollup_beside(&d.join("s1.jsonl"));
+        let _ = std::fs::remove_dir_all(&d);
+        let r = r.unwrap_or_else(|| sum("", &[]));
+        let got = (r.windows, r.billed_input, r.peak_window);
+        assert_eq!(got, (3, Some(200), Some(100)));
+        assert!(r.human().contains("3 windows"));
+    }
+
+    #[test]
+    fn no_subagents_means_no_rollup_and_absent_prints_dashes() {
+        assert!(rollup_beside(Path::new("/nonexistent/x.jsonl")).is_none());
+        assert!(sum("r", &[]).human().contains("--"));
     }
 }
