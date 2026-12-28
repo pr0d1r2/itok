@@ -87,10 +87,23 @@ fn report(raw: &Raw, context: &Context<'_>, cap: Option<u64>) -> Output {
         Format::Human => {
             crate::headroom::table(&room, raw.human)
                 + &human(&rows, context.caveat, raw.human, why(cap))
+                + &fan_out(raw)
                 + &advice.map_or_else(String::new, |(l, p)| advice_lines(l, p))
                 + &crate::tracecmd::origin_note(context.origin)
         }
     })
+}
+
+/// The fan-out SUM (V60), only when subagent transcripts sit beside the
+/// session -- a line on every run would be one nobody reads (V71).
+fn fan_out(raw: &Raw) -> String {
+    crate::tracecmd::resolve_session(
+        raw.session.as_deref(),
+        raw.chdir.as_deref(),
+    )
+    .ok()
+    .and_then(|(path, _)| crate::session::fanout::rollup_beside(&path))
+    .map_or_else(String::new, |r| r.human())
 }
 
 /// What one read of the transcript yielded. Grouped because `report`
