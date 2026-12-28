@@ -11,7 +11,7 @@
 //! Absent stays absent (V47): a rollup over sessions that carried no
 //! `usage` reports `None`, not a zero.
 
-use super::{Session, Turn, window};
+use super::{Session, Turn};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -121,7 +121,10 @@ fn sum(root: &str, sessions: &[&Session]) -> Rollup {
         windows: sessions.len(),
         billed_input: billed,
         output: outputs.reduce(u64::saturating_add),
-        peak_window: sessions.iter().map(|s| window(&s.turns)).max().flatten(),
+        peak_window: sessions
+            .iter()
+            .flat_map(|s| s.turns.iter().filter_map(Turn::billed_input))
+            .max(),
     }
 }
 
@@ -181,6 +184,17 @@ mod tests {
         assert_eq!(r.output, Some(17));
         // The biggest window is 100: nothing was ever billed at 700.
         assert_eq!(r.peak_window, Some(100));
+    }
+
+    /// The peak is the largest window ANY turn saw, not the last turn's:
+    /// compaction shrinks the context after an earlier peak.
+    #[test]
+    fn peak_is_the_largest_turn_not_the_last() {
+        let mut l = Ledger::new();
+        l.add("root", None, session(&[100, 10], None));
+        assert_eq!(l.rollups().first().and_then(|r| r.peak_window), Some(100));
+        l.add("kid", Some("root"), session(&[40, 90, 5], None));
+        assert_eq!(l.rollups().first().and_then(|r| r.peak_window), Some(100));
     }
 
     /// A grandchild rolls to the ROOT, not to its direct parent.
