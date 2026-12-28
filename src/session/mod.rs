@@ -21,6 +21,7 @@
 //! tool (V43).
 
 pub mod claude_code;
+pub mod fanout;
 
 /// What a load event came from. Attachments are a load class in their own
 /// right (V78): hook output and injected context cost input tokens just
