@@ -229,7 +229,7 @@ T31|x|A|V46,V9,V59
 T32|x|A|V46,V59
 T33|x|A|V44,V3
 T34|x|A|V47
-T35|x|fan-out rollup: ledger keyed by session, sidechain/subagent sessions rolled to parent, SUM reported|V60
+T35|.|fan-out rollup: ledger keyed by session, sidechain/subagent sessions rolled to parent, SUM reported|V60
 T36|x|A|V48,V4,V102
 T37|x|A|V42,V15
 T38|x|A|V61,V11,V47,V3,V44
