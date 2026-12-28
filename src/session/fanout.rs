@@ -12,12 +12,8 @@
 //! `usage` reports `None`, not a zero.
 
 use super::{Session, Turn, window};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-
-/// The most parent links followed before giving up. A transcript set that
-/// names itself as its own ancestor must terminate, not spin.
-const MAX_DEPTH: usize = 64;
 
 struct Entry {
     parent: Option<String>,
@@ -77,10 +73,13 @@ impl Ledger {
 
     /// The root a key rolls up to. A parent that was never recorded is
     /// itself the root, so an orphaned subagent still reports somewhere
-    /// rather than vanishing from the sum.
+    /// rather than vanishing from the sum. A transcript set that names
+    /// itself as its own ancestor stops at the first repeated key, so a
+    /// cycle terminates however deep the acyclic chains above it run.
     fn root_of<'a>(&'a self, key: &'a str) -> &'a str {
+        let mut seen = BTreeSet::new();
         let mut at = key;
-        for _ in 0..MAX_DEPTH {
+        while seen.insert(at) {
             let next = self
                 .entries
                 .get(at)
@@ -207,6 +206,26 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert_eq!(got.first().and_then(|r| r.output), None);
         assert_eq!(got.get(1).and_then(|r| r.output), Some(0));
+    }
+
+    /// A chain deeper than any fixed cap still reaches its real root, so
+    /// every node in it lands in one rollup.
+    #[test]
+    fn a_deep_chain_reaches_its_real_root() {
+        let mut l = Ledger::new();
+        l.add("n0", None, session(&[1], None));
+        for i in 1..=100 {
+            l.add(
+                &format!("n{i}"),
+                Some(&format!("n{}", i - 1)),
+                session(&[1], None),
+            );
+        }
+        let got = l.rollups();
+        assert_eq!(got.len(), 1);
+        assert_eq!(got.first().map(|r| r.root.as_str()), Some("n0"));
+        assert_eq!(got.first().map(|r| r.windows), Some(101));
+        assert_eq!(got.first().and_then(|r| r.billed_input), Some(101));
     }
 
     /// A subagent whose parent was never recorded is its own root rather
