@@ -78,7 +78,7 @@ fn capacity(raw: &Raw) -> Result<Option<u64>, String> {
 /// No usage anywhere means no row at all -- absent, never zero (V47).
 fn report(raw: &Raw, context: &Context<'_>, cap: Option<u64>) -> Output {
     let Some(room) = crate::headroom::room_of(context.parsed, cap, None) else {
-        return no_room(raw);
+        return no_room(raw, context.origin);
     };
     let rows = projected(context.parsed, room.turns_left().map(|(n, _)| n));
     let advice = advice_of(&room);
@@ -95,11 +95,20 @@ fn report(raw: &Raw, context: &Context<'_>, cap: Option<u64>) -> Output {
 }
 
 /// The SUM reads the subagent transcripts, not the parent's last usage,
-/// so it survives a parent with no window (V60). JSON stays empty.
-fn no_room(raw: &Raw) -> Output {
+/// so it survives a parent with no window (V60). JSON stays empty. The
+/// origin note rides with the SUM, because a session picked by mtime makes
+/// the SUM's provenance just as uncertain (V96).
+fn no_room(raw: &Raw, origin: &crate::tracecmd::Origin) -> Output {
     Output::ok(match raw.format {
         Format::Json => String::new(),
-        Format::Human => fan_out(raw),
+        Format::Human => {
+            let rollup = fan_out(raw);
+            if rollup.is_empty() {
+                rollup
+            } else {
+                rollup + &crate::tracecmd::origin_note(origin)
+            }
+        }
     })
 }
 
