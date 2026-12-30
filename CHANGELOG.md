@@ -43,10 +43,20 @@ unchanged.
 
 ## [0.4.0] - 2026-12-30
 
-`Cargo.toml` is back at `0.3.2`, the last tag and the last crates.io release.
-It had read `0.8.0` since an automated release-prepare commit, which would
-have spent the `0.8` rung while `0.4`, `0.6` and `0.7` are open (V70, #101).
-The next release is `0.3.3` or `0.4.0`, by its own changes.
+`Cargo.toml` moves to `0.4.0` with this release PR. The last tag and the last
+crates.io release remain `0.3.2`. An earlier automated release-prepare commit
+had set `0.8.0`, which would have spent the `0.8` rung while `0.4`, `0.6` and
+`0.7` are open (V70, #101).
+
+### Added
+
+- **`doctor` reports the fan-out sum** (`T35`, `V60`). When a session has
+  subagent transcripts beside it (`<session-id>/subagents/*.jsonl`), `doctor`
+  adds a `fan-out` line: the number of windows, the summed billed input and
+  output across the parent and every subagent, and the largest single window.
+  Each subagent owns a separate context, so the sum is the real cost of a
+  fan-out, which no single window shows. A session with no subagents prints
+  no such line.
 
 ### Changed
 
