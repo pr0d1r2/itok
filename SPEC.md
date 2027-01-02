@@ -2,7 +2,7 @@
 
 Self-contained spec. `itok` is developed inside a larger workspace but designed to leave it as a standalone crate (`git subtree split`). It carries its own law and stands on its own reasoning — no load-bearing reference outside this directory (V26).
 
-Each §V row here is its RULE only. The evidence, history and rejected alternatives behind it live in `SPEC.why.md`, one `V<n>| rationale` line per row, `-` where a row has none.
+Each §V row here is its RULE only. The evidence, history and rejected alternatives behind it live in `SPEC.why.md`, one `V<n>| rationale` line per row, `-` where a row has none. `mth` reads only `SPEC.md` and `.spec-records`, never `SPEC.why.md`; `tests/spec_compact.rs` alone guards its one-entry-per-row shape.
 
 ## §G GOAL
 
