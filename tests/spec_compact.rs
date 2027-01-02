@@ -262,6 +262,31 @@ const NO_MTH: &str = "mth: not on PATH -- enter the dev shell (`nix develop`, or
                       `direnv reload`). It provides mth from a pinned flake input, \
                       so nothing needs to sit beside this repo.";
 
+/// Every file that together IS the spec now.
+///
+/// `mth archive` MOVES row text into SPEC-ARCHIVE.md and the vertical split
+/// (#126) MOVES rationale into `SPEC.why.md`; reading only SPEC.md would
+/// call every moved fact lost.
+fn whole_spec_now() -> String {
+    format!(
+        "{}\n{}\n{}",
+        spec_now(),
+        read_now("SPEC-ARCHIVE.md"),
+        read_now("SPEC.why.md")
+    )
+}
+
+/// The baseline counterpart of `whole_spec_now`: the same three files as of
+/// `git_ref`. `spec` is the `SPEC.md` already read from that ref. A file a
+/// ref predates is empty (`read_at`), so pre-split revisions still compare.
+fn whole_spec_at(git_ref: &str, spec: &str) -> String {
+    format!(
+        "{spec}\n{}\n{}",
+        read_at(git_ref, "SPEC-ARCHIVE.md"),
+        read_at(git_ref, "SPEC.why.md")
+    )
+}
+
 /// `#[ignore]` because it is a tool, not an assertion -- the gate compiles
 /// it so it cannot rot, and a human runs it when paying down the debt
 /// (V38's shape, from `live_ollama_smoke`).
@@ -306,10 +331,8 @@ fn verify_against_head() {
     let base = std::env::var("ITOK_BASE").unwrap_or_else(|_| "HEAD".to_owned());
     let old = spec_at(&base);
     assert!(!old.is_empty(), "no SPEC.md at {base}");
-    // `mth archive` MOVES row text into SPEC-ARCHIVE.md; reading only
-    // SPEC.md would call every archived fact lost.
-    let new = format!("{}\n{}", spec_now(), read_now("SPEC-ARCHIVE.md"));
-    let old = format!("{old}\n{}", read_at(&base, "SPEC-ARCHIVE.md"));
+    let new = whole_spec_now();
+    let old = whole_spec_at(&base, &old);
     let missing = lost(&old, &new, &allow_from_env());
     for t in &missing {
         println!("LOST: {t}");
@@ -467,6 +490,30 @@ fn every_row_has_exactly_three_field_separators() {
         }
     }
     assert!(bad.is_empty(), "escape literal pipes as `\\|`:\n{bad:#?}");
+}
+
+/// Every `V<n>` row in `SPEC.md` has exactly one `V<n>| ...` line in
+/// `SPEC.why.md`, in the same order (#126).
+///
+/// The why file is keyed by row id, with `-` for a row that has no
+/// rationale, so a row that gains or loses its entry is a mismatch here
+/// rather than a silent gap in the audit trail.
+#[test]
+fn every_invariant_has_one_why_entry_in_order() {
+    let ids = |text: &str, sep: &str| -> Vec<String> {
+        text.lines()
+            .filter_map(|l| l.split_once(sep).map(|(id, _)| id.to_owned()))
+            .filter(|id| {
+                id.strip_prefix('V').is_some_and(|n| {
+                    !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())
+                })
+            })
+            .collect()
+    };
+    let rules = ids(&spec_now(), ": ");
+    let whys = ids(&read_now("SPEC.why.md"), "| ");
+    assert!(!rules.is_empty(), "no V rows found in SPEC.md");
+    assert_eq!(rules, whys, "SPEC.why.md must carry one entry per V row");
 }
 
 /// The row id, when this line is one: `T99|x|...` or `B28|2026-08-30|...`.
